@@ -1,6 +1,7 @@
 // 1. Define the shape of the response you expect (optional but recommended)
 
 import { onTokenExpiry } from "@/auth/refreshSpotifyToken";
+import { spotifyFetch } from "@/auth/spotifyFetch";
 import { PlaylistedTrack, Track } from "@spotify/web-api-ts-sdk";
 import { Song } from "./state";
 interface SpotifyTrack {
@@ -177,9 +178,10 @@ export async function fetchAllPlaylistTracks(
 
 /** Fetches a single track, including its album cover. */
 export const fetchSong = async (trackId: string, token: string): Promise<Song> => {
-  const response = await fetch(`https://api.spotify.com/v1/tracks/${trackId}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const response = await spotifyFetch(
+    `https://api.spotify.com/v1/tracks/${trackId}`,
+    token
+  );
   if (!response.ok) throw new Error(`Track request failed: ${response.status}`);
   const track = await response.json();
   return {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   usePlayerDevice,
   useSpotifyPlayer,
@@ -6,6 +6,7 @@ import {
 import Link from "next/link";
 import NoSleep from "nosleep.js";
 import { FiCamera } from "react-icons/fi";
+import { clearPendingScan, getPendingScan } from "@/auth/pendingScan";
 import QRCodeScanner from "@/components/QRCodeScanner";
 import PlayerConnecting from "./PlayerConnecting";
 import { fetchSong, getInitialReleaseDate } from "./getPlaylistItems";
@@ -36,6 +37,17 @@ export default function GameController({ token }: Props) {
     }
   }, [showScanner]);
 
+  // Browsers only allow sound after a tap, unless the app is installed on the home screen.
+  // Use every tap on this page to unlock the player, the scan itself is no user gesture.
+  useEffect(() => {
+    if (!player) return;
+    const unlockAudio = () => {
+      player.activateElement().catch(() => {});
+    };
+    document.addEventListener("click", unlockAudio);
+    return () => document.removeEventListener("click", unlockAudio);
+  }, [player]);
+
   const handleQrResult = async (trackId: string) => {
     setShowScanner(false);
     setRevealed(false);
@@ -57,6 +69,18 @@ export default function GameController({ token }: Props) {
       console.error("Failed to fetch track info:", error);
     }
   };
+
+  // Play the card that was scanned before logging in
+  const resumedRef = useRef(false);
+  useEffect(() => {
+    if (!player || !device || resumedRef.current) return;
+    resumedRef.current = true;
+    const trackId = getPendingScan();
+    clearPendingScan();
+    if (trackId) handleQrResult(trackId);
+    // Only once, as soon as the player is ready
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, device]);
 
   const goToNext = () => {
     player?.pause();

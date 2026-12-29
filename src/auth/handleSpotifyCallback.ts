@@ -1,3 +1,5 @@
+import { getPendingScan } from "./pendingScan";
+
 /**
  * Handles the Spotify callback by exchanging the authorization code for an access token.
  * Should be called on the redirect page (e.g., /spotify-callback) after user grants permission.
@@ -58,7 +60,8 @@ export async function handleSpotifyCallback(): Promise<void> {
             // Spotify may or may not return a new refresh_token
 
             localStorage.setItem('spotify_refresh_token', tokenData.refresh_token);
-            window.location.href = "/"
+            // Continue with the card that was scanned before the login
+            window.location.href = getPendingScan() ? "/scanner" : "/"
         } else {
 
             window.location.href = '/';

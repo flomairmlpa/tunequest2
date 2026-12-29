@@ -43,7 +43,17 @@ export async function refreshSpotifyToken(
 
 
 
-export async function onTokenExpiry() {
+let pendingRefresh: Promise<string | undefined> | null = null;
+
+/** Refreshes the token once, even if several requests notice the expiry at the same time. */
+export function onTokenExpiry(): Promise<string | undefined> {
+  pendingRefresh ??= refreshStoredToken().finally(() => {
+    pendingRefresh = null;
+  });
+  return pendingRefresh;
+}
+
+async function refreshStoredToken(): Promise<string | undefined> {
   // Suppose you have stored the refreshToken somewhere (e.g., localStorage):
   const refreshToken = localStorage.getItem('spotify_refresh_token');
   const clientId = process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID || "";

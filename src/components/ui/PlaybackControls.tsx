@@ -7,6 +7,7 @@ import { PauseIcon } from "@/components/PauseIcon";
 import { RewindIcon } from "@/components/RewindIcon";
 import { ForwardIcon } from "@/components/ForwardIcon";
 import { randomStartAtom } from "@/components/state";
+import PlaybackNotice from "./PlaybackNotice";
 
 const SKIP_MS = 10000;
 
@@ -33,6 +34,7 @@ export default function PlaybackControls({ player }: { player: Spotify.Player })
 
   return (
     <div className="w-full">
+      <PlaybackNotice player={player} />
       <div
         className="group relative h-6 cursor-pointer touch-none"
         onClick={seekTo}

@@ -6,7 +6,9 @@ import { generateRandomString, generateCodeChallenge } from "./utils";
  * 2) Storing the code verifier (and a random state) in localStorage
  * 3) Redirecting to Spotify's /authorize endpoint with the correct query params
  */
-export async function redirectToSpotifyLogin(): Promise<void> {
+export async function redirectToSpotifyLogin(
+    { chooseAccount = false }: { chooseAccount?: boolean } = {}
+): Promise<void> {
     const currentUrl = new URL(window.location.href);
     // Replace with your actual client ID and redirect URI
     const clientId = process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID || "";
@@ -35,6 +37,9 @@ export async function redirectToSpotifyLogin(): Promise<void> {
         code_challenge_method: 'S256',
         code_challenge: codeChallenge,
     });
+
+    // Without this Spotify silently logs in the same account again
+    if (chooseAccount) params.set("show_dialog", "true");
 
     // 4) Redirect the user
     window.location.href = `https://accounts.spotify.com/authorize?${params.toString()}`;

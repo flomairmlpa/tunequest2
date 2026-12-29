@@ -4,6 +4,7 @@ import GameController from "@/components/ScannerController";
 import Head from "next/head";
 import { onTokenExpiry } from "@/auth/refreshSpotifyToken";
 import { redirectToSpotifyLogin } from "@/auth";
+import { savePendingScan } from "@/auth/pendingScan";
 import SideBar from "@/components/SideBar";
 import QRCodeScanner from "@/components/QRCodeScanner";
 import ScanOverlay from "@/components/ui/ScanOverlay";
@@ -43,7 +44,8 @@ const ScannerPage = () => {
     // In unauthenticated mode we show the scanner but do NOT redirect automatically.
     // Scans are ignored until the user explicitly logs in.
     const handleSpotifyTrackId = (trackId: string) => {
-      setPendingTrackId(trackId); // store for later after login
+      setPendingTrackId(trackId);
+      savePendingScan(trackId); // played automatically after the login
     };
     return (
       <>

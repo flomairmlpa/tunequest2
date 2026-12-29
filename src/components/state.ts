@@ -1,5 +1,6 @@
 import { PlaylistedTrack, Track } from "@spotify/web-api-ts-sdk";
 import { useCallback } from "react";
+import type { PlaybackError } from "./playbackError";
 import { atom, selector, AtomEffect, useSetRecoilState, useRecoilValue, useRecoilState, useResetRecoilState } from "recoil";
 
 export interface Song {
@@ -104,6 +105,12 @@ export const randomStartAtom = atom<boolean>({
     effects: [
         localStorageEffect('randomStartAtom'),
     ]
+});
+
+// Why the most recent song could not be played, null while everything is fine
+export const failedPlaybackAtom = atom<{ error: PlaybackError; trackId: string } | null>({
+    key: "failedPlaybackAtom",
+    default: null,
 });
 
 export const useResetGame = () => {

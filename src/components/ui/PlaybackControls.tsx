@@ -1,12 +1,13 @@
 import { MouseEvent } from "react";
 import { usePlaybackState } from "react-spotify-web-playback-sdk";
-import { useRecoilState } from "recoil";
+import { useRecoilState, useRecoilValue } from "recoil";
 import { FiShuffle } from "react-icons/fi";
 import { PlayIcon } from "@/components/PlayIcon";
 import { PauseIcon } from "@/components/PauseIcon";
 import { RewindIcon } from "@/components/RewindIcon";
 import { ForwardIcon } from "@/components/ForwardIcon";
-import { randomStartAtom } from "@/components/state";
+import { failedPlaybackAtom, randomStartAtom } from "@/components/state";
+import { retryLastTrack } from "@/components/usePlayTrack";
 import PlaybackNotice from "./PlaybackNotice";
 
 const SKIP_MS = 10000;
@@ -20,10 +21,19 @@ export default function PlaybackControls({ player }: { player: Spotify.Player })
   const playbackState = usePlaybackState(true, 200);
   const [randomStart, setRandomStart] = useRecoilState(randomStartAtom);
 
+  const failed = useRecoilValue(failedPlaybackAtom);
+
   const position = playbackState?.position ?? 0;
   const duration = playbackState?.duration ?? 0;
   const paused = playbackState?.paused ?? true;
   const progress = duration ? Math.min(100, (position / duration) * 100) : 0;
+
+  const togglePlay = () => {
+    if (!paused) return player.pause();
+    // A song that failed to load can't be resumed, it has to be requested again
+    if (failed && failed.error !== "autoplay_blocked") return retryLastTrack(player);
+    return player.resume();
+  };
 
   const seekTo = (event: MouseEvent<HTMLDivElement>) => {
     if (!duration) return;
@@ -72,7 +82,7 @@ export default function PlaybackControls({ player }: { player: Spotify.Player })
         <button
           type="button"
           className="relative flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-neon-pink to-neon-violet shadow-xl shadow-neon-pink/30 transition active:scale-95"
-          onClick={() => (paused ? player.resume() : player.pause())}
+          onClick={togglePlay}
           aria-label={paused ? "Play" : "Pause"}
         >
           {!paused && (

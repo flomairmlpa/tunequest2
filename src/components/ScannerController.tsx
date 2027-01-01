@@ -38,15 +38,16 @@ export default function GameController({ token }: Props) {
   }, [showScanner]);
 
   // Browsers only allow sound after a tap, unless the app is installed on the home screen.
-  // Use every tap on this page to unlock the player, the scan itself is no user gesture.
+  // The scan itself is no user gesture, so use a tap on the scan page to unlock the player.
+  // Never while a song is playing, unlocking touches the audio element.
   useEffect(() => {
-    if (!player) return;
+    if (!player || !showScanner) return;
     const unlockAudio = () => {
       player.activateElement().catch(() => {});
     };
-    document.addEventListener("click", unlockAudio);
+    document.addEventListener("click", unlockAudio, { once: true });
     return () => document.removeEventListener("click", unlockAudio);
-  }, [player]);
+  }, [player, showScanner]);
 
   const handleQrResult = async (trackId: string) => {
     setShowScanner(false);

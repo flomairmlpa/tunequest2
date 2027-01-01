@@ -10,6 +10,8 @@ type Props = {
 const spotifyRegex =
   /^(https:\/\/open.spotify.com\/track\/|spotify:track:)([a-zA-Z0-9]+)(.*)$/gm;
 
+const CAMERA_RELEASE_MS = 300;
+
 class HitsterLookupError extends Error {}
 
 // Resolves an original Hitster card URL (hitstergame.com/<lang>[/<sku>]/<card>) to a Spotify track id
@@ -42,6 +44,15 @@ export default function QRCodeScanner({ handleSpotifyTrackId, isActive }: Props)
     const videoEl = videoRef.current;
     if (!videoEl) return;
 
+    let unmounted = false;
+    // Release the camera before the song starts. On iPhones stopping the camera while
+    // the audio is starting can interrupt the playback.
+    const finishScan = async (trackId: string) => {
+      await scanner.pause(true).catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, CAMERA_RELEASE_MS));
+      if (!unmounted) callbackRef.current(trackId);
+    };
+
     const scanner = new QrScanner(
       videoEl,
       (result) => {
@@ -53,7 +64,7 @@ export default function QRCodeScanner({ handleSpotifyTrackId, isActive }: Props)
         if (trackId) {
           hasScannedRef.current = true;
           setError(null);
-          callbackRef.current(trackId);
+          finishScan(trackId);
           return;
         }
         if (parseHitsterUrl(text) && text !== failedHitsterTextRef.current) {
@@ -61,7 +72,7 @@ export default function QRCodeScanner({ handleSpotifyTrackId, isActive }: Props)
           resolveHitsterTrackId(text)
             .then((hitsterTrackId) => {
               setError(null);
-              callbackRef.current(hitsterTrackId);
+              finishScan(hitsterTrackId);
             })
             .catch((e) => {
               console.error("Failed to resolve Hitster card:", e);
@@ -84,6 +95,7 @@ export default function QRCodeScanner({ handleSpotifyTrackId, isActive }: Props)
     scannerRef.current = scanner;
 
     return () => {
+      unmounted = true;
       // Only destroy on actual component unmount (page navigation)
       try {
         scanner.stop();

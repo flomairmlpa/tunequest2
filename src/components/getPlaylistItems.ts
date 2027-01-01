@@ -29,12 +29,41 @@ interface SpotifySearchTracksResponse {
     };
 }
 
+// Spotify rejects searches for more results per request (50 until February 2026)
+const SEARCH_PAGE_SIZE = 10;
+const SEARCH_PAGES = 3;
+
+/** Searches a song and returns the matches of all pages that could be loaded. */
+const searchTracks = async (query: string, accessToken: string): Promise<SpotifyTrack[]> => {
+    const pages = await Promise.all(
+        Array.from({ length: SEARCH_PAGES }, async (_, page) => {
+            const params = new URLSearchParams({
+                type: "track",
+                q: query,
+                limit: String(SEARCH_PAGE_SIZE),
+                offset: String(page * SEARCH_PAGE_SIZE),
+            });
+            try {
+                const response = await spotifyFetch(`https://api.spotify.com/v1/search?${params}`, accessToken);
+                if (!response.ok) {
+                    console.error(`Search failed with status: ${response.status}`);
+                    return [];
+                }
+                const result: SpotifySearchTracksResponse = await response.json();
+                return result.tracks.items;
+            } catch (error) {
+                console.error("Search failed:", error);
+                return [];
+            }
+        })
+    );
+    return pages.flat();
+};
+
 export const getInitialReleaseDate = async (
-    item: Song, 
-    accessToken: string,
-    retryCount: number = 0
+    item: Song,
+    accessToken: string
 ): Promise<string> => {
-    const MAX_RETRIES = 1;
     const trackName = item.name;
     const artistName = item.artists;
     const initialGuess = item.releaseDate;
@@ -45,44 +74,18 @@ export const getInitialReleaseDate = async (
         .replace(/\s*-\s*.*$/g, '')     // Remove suffix after dash like "- Radio Edit"
         .trim();
     
-    const query = encodeURIComponent(`artist:${artistName} track:${cleanTrackName}`);
-    const url = `https://api.spotify.com/v1/search?type=track&q=${query}&limit=50`;
-
-    const response = await fetch(url, {
-        headers: {
-            Authorization: `Bearer ${accessToken}`,
-        },
-    });
-
-    if (response.status === 401) {
-        if (retryCount >= MAX_RETRIES) {
-            console.warn("Max retries reached for token refresh");
-            return initialGuess;
-        }
-        const newToken = await onTokenExpiry();
-        if (newToken) {
-            return await getInitialReleaseDate(item, newToken, retryCount + 1);
-        }
-        return initialGuess;
-    }
-
-    if (!response.ok) {
-        console.error(`Request failed with status: ${response.status}`);
-        return initialGuess;
-    }
-    
-    const trackInfo: SpotifySearchTracksResponse = await response.json();
-    if (!trackInfo.tracks.items.length) {
+    const foundTracks = await searchTracks(`artist:${artistName} track:${cleanTrackName}`, accessToken);
+    if (!foundTracks.length) {
         return initialGuess;
     }
     
     // Filter to only include tracks that match the artist
     const artistLower = artistName.toLowerCase();
-    const matchingTracks = trackInfo.tracks.items.filter(track =>
+    const matchingTracks = foundTracks.filter(track =>
         track.artists.some(a => artistLower.includes(a.name.toLowerCase()))
     );
     
-    const tracksToCheck = matchingTracks.length > 0 ? matchingTracks : trackInfo.tracks.items;
+    const tracksToCheck = matchingTracks.length > 0 ? matchingTracks : foundTracks;
     
     const earliestReleaseDate = tracksToCheck.reduce(
         (earliest, current) => {

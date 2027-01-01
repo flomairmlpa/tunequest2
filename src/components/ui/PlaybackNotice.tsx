@@ -1,14 +1,19 @@
+import { useEffect } from "react";
 import { usePlaybackState } from "react-spotify-web-playback-sdk";
 import { useRecoilState } from "recoil";
 import { redirectToSpotifyLogin } from "@/auth";
 import { savePendingScan } from "@/auth/pendingScan";
 import { playbackErrorMessages } from "@/components/playbackError";
 import { failedPlaybackAtom } from "@/components/state";
+import { cancelAutoRetry, retryLastTrack } from "@/components/usePlayTrack";
 
 /** Explains why a song did not start and offers the matching way out. */
 export default function PlaybackNotice({ player }: { player: Spotify.Player }) {
   const [failed, setFailed] = useRecoilState(failedPlaybackAtom);
   const playbackState = usePlaybackState();
+
+  // The player screen was left, e.g. to scan the next card
+  useEffect(() => cancelAutoRetry, []);
 
   if (!failed) return null;
   const { error, trackId } = failed;
@@ -48,6 +53,14 @@ export default function PlaybackNotice({ player }: { player: Spotify.Player }) {
       {needsLogin && (
         <button className="btn btn-ghost w-full" onClick={login}>
           {error === "login_expired" ? "Login with Spotify" : "Use another account"}
+        </button>
+      )}
+      {(error === "track_unavailable" || error === "network" || error === "unknown") && (
+        <button
+          className="btn btn-primary w-full"
+          onClick={() => retryLastTrack(player)}
+        >
+          Try again
         </button>
       )}
       {error === "device_not_found" && (
